@@ -1,0 +1,18 @@
+# --- núcleo (obrigatório) ---
+SQLAlchemy==2.0.36        # ORM / camada de dados (mesmo código em SQLite e Postgres)
+
+# --- interface web ---
+streamlit>=1.50,<2        # >=1.44 para st.navigation(position='top')
+pandas==2.2.3             # DataFrames para as tabelas de classificação/jogos
+
+# --- produção: Postgres (Neon) ---
+# Necessário quando BOCHA_DB_URL apontar para o Neon. Em SQLite local não é usado.
+psycopg[binary]==3.2.3
+
+# --- desenvolvimento / testes ---
+# Use sempre `python -m pytest` (nunca `pytest` puro) para pegar a venv certa.
+pytest>=8.0
+pyflakes>=3.2             # detecta import faltando e nome indefinido
+
+# Sem dependência para hash de senha: usamos hashlib.pbkdf2 da biblioteca
+# padrão de propósito (ver docs/adr/0003-autenticacao.md).

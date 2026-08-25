@@ -1,0 +1,32 @@
+# --- ambiente ---
+__pycache__/
+*.pyc
+.venv/
+venv/
+.pytest_cache/
+.idea/
+.vscode/
+
+# --- dados locais (banco SQLite de desenvolvimento) ---
+# Contém nomes e logins de atletas: dado pessoal não vai para o repositório.
+data/
+*.db
+
+# --- SEGREDOS ---
+# Tudo que começa com .env fica de fora, EXCETO o modelo. O curinga é
+# proposital: backups como .env.bak também têm credenciais.
+.env
+.env.*
+!.env.example
+
+.streamlit/secrets.toml
+!.streamlit/secrets.toml.example
+
+# --- backups e cópias acidentais ---
+*.bak
+*.old
+*.orig
+
+# Cópias criadas ao descompactar no Windows (nome UTF-8 decodificado errado).
+*├*
+*Ã*

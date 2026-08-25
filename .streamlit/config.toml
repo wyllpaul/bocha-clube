@@ -1,0 +1,14 @@
+# Tema FIXO, de propósito.
+#
+# Sem isto o Streamlit segue o tema do sistema de quem acessa — o mesmo
+# painel aparece branco no desktop e preto no celular, e a leitura das
+# tabelas de classificação fica inconsistente.
+[theme]
+base = "light"
+primaryColor = "#c0392b"
+
+[client]
+showErrorDetails = true
+
+[browser]
+gatherUsageStats = false

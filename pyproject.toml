@@ -1,0 +1,13 @@
+[project]
+name = "bocha-clube"
+version = "0.1.0"
+description = "Controle de campeonatos internos de bocha do clube (Streamlit + Postgres/Neon)"
+requires-python = ">=3.12"
+
+[tool.setuptools.packages.find]
+where = ["src"]
+
+[tool.pytest.ini_options]
+pythonpath = ["src", "scripts"]
+testpaths = ["tests"]
+filterwarnings = ["ignore::DeprecationWarning"]
