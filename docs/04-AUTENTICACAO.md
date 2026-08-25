@@ -36,14 +36,36 @@ não adiciona dependência, e é adequado à escala de um clube.
 
 ## O primeiro admin (problema do ovo e da galinha)
 
-Sem admin, ninguém cria logins pela tela. A saída é
-`auth.garantir_admin_inicial`, chamada por:
+Sem admin, ninguém cria logins pela tela. Há **dois caminhos**, e o certo
+depende de onde você está:
+
+**Em produção (Streamlit Cloud + Neon): pelos Secrets.** Defina nos Secrets
+do app:
+
+```toml
+BOCHA_LOGIN_ADMIN = "admin"
+BOCHA_SENHA_ADMIN = "uma-senha-forte"
+```
+
+No próximo carregamento, o app cria esse admin sozinho (função
+`_semear_admin_inicial` em `ui/_comum.py`, que chama
+`auth.garantir_admin_inicial`). É **idempotente**: só cria se ainda não
+houver admin. *Por que pelo app e não pelo `cli.py`:* muitas redes bloqueiam
+a saída na porta 5432, então a máquina do clube pode não conseguir conectar
+direto no Postgres do Neon para rodar o `criar-admin`. Deixar o app semear a
+partir do Secret resolve sem depender dessa conexão.
+
+> ⚠️ O Secret é só a **semente do primeiro acesso**. Depois de o admin
+> existir, mudar `BOCHA_SENHA_ADMIN` **não** troca a senha dele — a troca é
+> feita em **Minha conta**. Isso é proposital: a senha real vive (em hash) no
+> banco, não no Secret.
+
+**Em desenvolvimento (SQLite local): pelo CLI.**
 
     python scripts/cli.py criar-admin --login admin --senha SUA_SENHA
 
-É **idempotente**: se já existe qualquer admin, não faz nada. Depois disso,
-todo o resto (logins de atleta, um segundo admin) sai pela aba **Logins** da
-Administração.
+Também idempotente. Depois disso, todo o resto (logins de atleta, um segundo
+admin) sai pela aba **Logins** da Administração.
 
 ## Sessão e alcance (o que isto NÃO é)
 

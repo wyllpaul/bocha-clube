@@ -82,7 +82,6 @@ def preparar_banco() -> None:
 
     try:
         criar_schema()
-        return
     except SQLAlchemyError as e:
         detalhe = str(e).splitlines()[0][:300]
         st.title("🗄️ Conectei, mas falhei ao preparar as tabelas")
@@ -100,6 +99,37 @@ O erro foi ao criar/verificar o schema.
             """
         )
         st.stop()
+
+    # Cria o primeiro admin a partir do Secret, se houver senha configurada.
+    #
+    # Por que aqui e não só no cli.py: em produção (Streamlit Cloud + Neon) a
+    # máquina do clube pode não conseguir abrir conexão direta com o Postgres
+    # (muitas redes bloqueiam a porta 5432), então rodar `criar-admin` local
+    # não é garantido. Fazer o app usar BOCHA_LOGIN_ADMIN/BOCHA_SENHA_ADMIN
+    # resolve o ovo-e-galinha sem exigir acesso direto ao banco.
+    #
+    # É seguro rodar a cada carga: garantir_admin_inicial só cria SE ainda não
+    # existir nenhum admin. Depois de criado, trocar a senha do Secret não
+    # muda a senha do admin — a troca é feita em "Minha conta". O Secret é só
+    # a semente do primeiro acesso.
+    _semear_admin_inicial()
+    return
+
+
+def _semear_admin_inicial() -> None:
+    from bocha.config import LOGIN_ADMIN_INICIAL, SENHA_ADMIN_INICIAL
+
+    if not SENHA_ADMIN_INICIAL:
+        return  # sem senha configurada, não há o que semear
+    try:
+        from bocha.services import auth
+
+        with sessao() as s:
+            auth.garantir_admin_inicial(s, LOGIN_ADMIN_INICIAL, SENHA_ADMIN_INICIAL)
+    except Exception:  # noqa: BLE001
+        # não derruba o app por causa disto; se falhar, o login apenas não
+        # existirá e o cli.py continua sendo o caminho alternativo.
+        pass
 
 
 # --------------------------------------------------------------------- login

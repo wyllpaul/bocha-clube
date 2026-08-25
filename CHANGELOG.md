@@ -72,6 +72,12 @@ arquitetura e o padrão de documentação do projeto de corridas do clube.
   vazar segredo nem dado pessoal.
 
 ### Correções pós-primeiro-deploy
+- **Admin não era criado em produção.** O app não lia `BOCHA_SENHA_ADMIN` no
+  startup — só o `cli.py` lia —, então em produção o login recusava porque
+  não havia admin no banco. Agora `ui/_comum._semear_admin_inicial` cria o
+  primeiro admin a partir do Secret (idempotente), sem exigir conexão direta
+  ao Postgres a partir da máquina do clube (a porta 5432 costuma estar
+  bloqueada em redes locais).
 - **Corrida na criação do schema no Neon.** No primeiro deploy, o app
   conectava mas estourava `UniqueViolation` em `pg_class_relname_nsp_index`.
   *Causa:* `create_all` faz "checa-se-existe → cria", que não é atômico; com
