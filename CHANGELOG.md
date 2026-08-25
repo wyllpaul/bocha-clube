@@ -71,6 +71,17 @@ arquitetura e o padrão de documentação do projeto de corridas do clube.
   `secrets.toml.example`, `.gitignore`/`.gitattributes` pensados para não
   vazar segredo nem dado pessoal.
 
+### Correções pós-primeiro-deploy
+- **Corrida na criação do schema no Neon.** No primeiro deploy, o app
+  conectava mas estourava `UniqueViolation` em `pg_class_relname_nsp_index`.
+  *Causa:* `create_all` faz "checa-se-existe → cria", que não é atômico; com
+  o Streamlit reexecutando o script e o Neon atrás de um pooler, dois
+  processos criaram a mesma tabela ao mesmo tempo. *Correção:* `criar_schema`
+  agora serializa a criação com um advisory lock do Postgres
+  (`pg_advisory_xact_lock`), roda uma vez por processo e trata "já existe"
+  como sucesso. A tela de erro passou a separar "não conectou" (URL/senha) de
+  "conectou mas falhou no schema", para não apontar culpa errada.
+
 ### Correções durante o desenvolvimento
 - Placar não aparecia na classificação após ser informado. *Causa:* as
   partidas estavam sendo inseridas por `jogo_id` solto, deixando a coleção

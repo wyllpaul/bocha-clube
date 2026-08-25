@@ -52,20 +52,22 @@ def preparar_banco() -> None:
 
     from bocha.db.session import criar_schema, esperar_banco
 
+    # Separamos DOIS momentos que falham por motivos bem diferentes:
+    #  - conectar (esperar_banco): aí sim é URL/senha/sslmode/hibernação;
+    #  - preparar o schema (criar_schema): aqui o banco JÁ conectou, então a
+    #    causa é outra (ex.: corrida de criação de tabela). Mostrar as dicas
+    #    de senha nesse caso só confunde — foi o que aconteceu no 1º deploy.
     try:
         with st.spinner("Acordando o banco de dados…"):
             esperar_banco()
-        criar_schema()
-        return
     except SQLAlchemyError as e:
         detalhe = str(e).splitlines()[0][:300]
-
-    st.title("🔌 Não consegui conectar no banco")
-    st.write(f"Tentei: {_descrever_banco()}")
-    st.code(detalhe, language="text")
-    st.markdown(
-        """
-**O que costuma ser:**
+        st.title("🔌 Não consegui conectar no banco")
+        st.write(f"Tentei: {_descrever_banco()}")
+        st.code(detalhe, language="text")
+        st.markdown(
+            """
+**O que costuma ser (o app não chegou a conectar):**
 
 1. **Banco ainda acordando.** O Neon hiberna após alguns minutos sem uso;
    recarregar a página costuma resolver.
@@ -74,9 +76,30 @@ def preparar_banco() -> None:
 3. **Caracteres especiais na senha.** `@ / # % :` quebram a URL e precisam
    ser codificados. O mais simples é usar senha só com letras e números.
 4. **Faltou `?sslmode=require`** no fim — o Neon exige TLS.
-        """
-    )
-    st.stop()
+            """
+        )
+        st.stop()
+
+    try:
+        criar_schema()
+        return
+    except SQLAlchemyError as e:
+        detalhe = str(e).splitlines()[0][:300]
+        st.title("🗄️ Conectei, mas falhei ao preparar as tabelas")
+        st.write(f"Banco: {_descrever_banco()} — a conexão funcionou.")
+        st.code(detalhe, language="text")
+        st.markdown(
+            """
+**Repare:** o banco **conectou** (então URL, senha e `sslmode` estão certos).
+O erro foi ao criar/verificar o schema.
+
+- **Recarregar a página costuma resolver.** Se foi uma corrida de criação de
+  tabela no primeiro acesso, a nova versão serializa isso e o segundo acesso
+  encontra tudo pronto.
+- Se persistir, veja `docs/06-MANUTENCAO.md` (seção de schema/migração).
+            """
+        )
+        st.stop()
 
 
 # --------------------------------------------------------------------- login

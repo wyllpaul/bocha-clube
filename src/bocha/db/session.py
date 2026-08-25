@@ -83,9 +83,63 @@ def esperar_banco(tentativas: int = 4, espera_inicial: float = 1.0) -> None:
         raise ultimo
 
 
+# roda uma vez por processo: não vale refazer o create_all a cada rerun do
+# Streamlit (a UI chama preparar_banco em toda interação).
+_schema_pronto = False
+
+# número arbitrário e fixo, só para identificar ESTE lock entre processos.
+_LOCK_SCHEMA = 918273
+
+
 def criar_schema() -> None:
+    """
+    Cria as tabelas que faltam — de forma segura sob concorrência.
+
+    O create_all faz "checa se existe -> cria se não". Esse passo NÃO é
+    atômico: o Streamlit reexecuta o script a cada clique e o Neon fica atrás
+    de um pooler, então em um banco novo dois processos podem checar "não
+    existe" ao mesmo tempo, os dois tentam criar, e um bate no índice único
+    do catálogo (pg_class_relname_nsp_index -> UniqueViolation).
+
+    Duas defesas:
+      1. Um advisory lock do Postgres serializa a criação: só um processo
+         cria por vez; os demais esperam e então enxergam as tabelas já
+         prontas (o create_all vira no-op).
+      2. Se a corrida JÁ tiver acontecido (tabela criada por outro entre o
+         nosso checa e o cria), tratamos o "já existe" como sucesso — o
+         objetivo (schema existir) foi atingido.
+    """
+    global _schema_pronto
+    if _schema_pronto:
+        return
+
     esperar_banco()
-    Base.metadata.create_all(_engine)
+
+    if _eh_sqlite:
+        # SQLite é arquivo local, sem pooler nem concorrência de processos:
+        # não há corrida a proteger.
+        Base.metadata.create_all(_engine)
+        _schema_pronto = True
+        return
+
+    from sqlalchemy.exc import IntegrityError, ProgrammingError
+
+    try:
+        # um begin() = uma transação; o lock de transação (pg_advisory_xact_lock)
+        # é liberado sozinho no commit, mesmo se algo falhar.
+        with _engine.begin() as con:
+            con.execute(text("SELECT pg_advisory_xact_lock(:k)"), {"k": _LOCK_SCHEMA})
+            # usar a MESMA conexão do lock, para o checkfirst rodar sob ele
+            Base.metadata.create_all(con)
+    except (IntegrityError, ProgrammingError) as e:
+        # corrida remanescente ("relation already exists" / UniqueViolation no
+        # pg_class): outro processo já criou. Isso é o resultado desejado.
+        msg = str(e).lower()
+        benigno = "already exists" in msg or "pg_class_relname_nsp_index" in msg
+        if not benigno:
+            raise
+
+    _schema_pronto = True
 
 
 def engine():
